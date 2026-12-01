@@ -27,4 +27,4 @@
 - Plain right-click with an axe/honeycomb opens the GUI (furnace block action wins); you must sneak.
   Vanilla copper chests behave the same way.
 - Scrape/wax particles and sounds come from vanilla AxeItem/HoneycombItem (should work, unchecked).
-- No GitHub repo / CI run yet.
+- Public repo github.com/Uipg9/copperfurnace; GitHub Actions build (`.github/workflows/build.yml`) is green on main.

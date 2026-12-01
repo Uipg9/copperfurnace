@@ -55,7 +55,8 @@ public final class ModBlocks {
 				case OXIDIZED -> MapColor.WARPED_NYLIUM;
 			})
 			.setId(key);
-		CopperFurnaceBlock block = Registry.register(BuiltInRegistries.BLOCK, key, new CopperFurnaceBlock(stage, waxed, properties));
+		CopperFurnaceBlock block = Registry.register(BuiltInRegistries.BLOCK, key, waxed
+			? new WaxedCopperFurnaceBlock(stage, properties) : new UnwaxedCopperFurnaceBlock(stage, properties));
 		ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, Copperfurnace.id(path));
 		Registry.register(BuiltInRegistries.ITEM, itemKey,
 			new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));

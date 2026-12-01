@@ -1,5 +1,6 @@
 package dev.brian.copperfurnace.client;
 
+import dev.brian.copperfurnace.CopperFurnaceBlockEntity;
 import dev.brian.copperfurnace.Copperfurnace;
 import dev.brian.copperfurnace.ModBlocks;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -12,17 +13,27 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * In-game test: places a copper furnace next to a vanilla furnace, smelts the same input in both and
  * asserts the copper one finishes first; then checks that weathering, axe scraping and waxing keep the
- * furnace contents. Screenshots land in {@code build\run\clientGameTest\screenshots}.
+ * furnace contents, that a waxed furnace does not stop nearby copper ageing and that a renamed furnace
+ * drops with its name. Screenshots land in {@code build\run\clientGameTest\screenshots}.
  */
 public class CopperfurnaceClientGameTest implements FabricClientGameTest {
 	private static final BlockPos COPPER = new BlockPos(2, 101, 6);
 	private static final BlockPos VANILLA = new BlockPos(4, 101, 6);
+	// Far enough (> 4 blocks) from the furnaces above so only the waxed furnace is near this copper.
+	private static final BlockPos WAXED_NEIGHBOUR = new BlockPos(20, 101, 20);
+	private static final BlockPos AGEING_COPPER = new BlockPos(21, 101, 20);
+	private static final BlockPos NAMED = new BlockPos(30, 101, 30);
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -92,6 +103,46 @@ public class CopperfurnaceClientGameTest implements FabricClientGameTest {
 			expect(blockId(world, COPPER).equals("copperfurnace:copper_furnace"),
 				"axe did not remove wax, block is " + blockId(world, COPPER));
 			pass("scrape, wax and unwax keep contents");
+
+			// 26.3 ChangeOverTimeBlock skips ageing when a younger WeatheringCopper is within 4 blocks. A waxed
+			// furnace never ages, so it must not count (vanilla waxed copper does not either).
+			world.getServer().runCommand("fill 18 101 18 24 103 24 air");
+			world.getServer().runCommand("setblock 20 101 20 copperfurnace:waxed_copper_furnace[facing=north]");
+			world.getServer().runCommand("setblock 21 101 20 minecraft:exposed_copper");
+			context.waitTicks(2);
+			world.getServer().runOnServer(server -> {
+				ServerLevel level = server.overworld();
+				// ~5.7% of random ticks try to age; 4000 tries make a miss practically impossible.
+				for (int i = 0; i < 4000; i++) {
+					BlockState state = level.getBlockState(AGEING_COPPER);
+					if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("minecraft:exposed_copper")) {
+						break;
+					}
+					state.randomTick(level, AGEING_COPPER, level.getRandom());
+				}
+			});
+			expect(blockId(world, AGEING_COPPER).equals("minecraft:weathered_copper"),
+				"copper next to a waxed furnace did not weather, block is " + blockId(world, AGEING_COPPER));
+			expect(blockId(world, WAXED_NEIGHBOUR).equals("copperfurnace:waxed_copper_furnace"), "waxed furnace changed");
+			pass("waxed furnace does not freeze nearby copper");
+
+			// Loot table (26.3 format): a renamed furnace drops itself with its name.
+			world.getServer().runCommand("setblock 30 101 30 copperfurnace:weathered_copper_furnace[facing=north]{CustomName:\"Kiln\"}");
+			context.waitTicks(2);
+			String drop = world.getServer().computeOnServer(server -> {
+				ServerLevel level = server.overworld();
+				if (!(level.getBlockEntity(NAMED) instanceof CopperFurnaceBlockEntity furnace) || furnace.getCustomName() == null) {
+					return "setup failed: furnace has no custom name";
+				}
+				List<ItemStack> drops = Block.getDrops(level.getBlockState(NAMED), level, NAMED, furnace);
+				if (drops.size() != 1) {
+					return "drops=" + drops;
+				}
+				Component name = drops.get(0).get(DataComponents.CUSTOM_NAME);
+				return BuiltInRegistries.ITEM.getKey(drops.get(0).getItem()) + "|" + (name == null ? "<no name>" : name.getString());
+			});
+			expect(drop.equals("copperfurnace:weathered_copper_furnace|Kiln"), "renamed furnace drop was " + drop);
+			pass("renamed furnace drops itself with its name");
 
 			// Screenshot: all four stages, alternating lit.
 			world.getServer().runCommand("gamemode creative @p");

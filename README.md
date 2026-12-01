@@ -18,3 +18,7 @@ Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
 - Regular smelting recipes only (no blasting or smoking recipes).
 - Recipe: a furnace surrounded by 8 copper ingots.
 - Waxed versions never oxidize. Sneak and use an axe to scrape a stage or remove wax.
+
+## Shopkeeper
+
+If Shopkeeper is installed, the Copper Furnace (40) appears in the Underground tier. Turn off with `config/copperfurnace.json` -> `"addToShop": false`.

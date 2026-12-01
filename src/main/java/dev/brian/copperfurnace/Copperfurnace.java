@@ -17,6 +17,7 @@ public class Copperfurnace implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModConfig.initialize();
 		ModBlocks.initialize();
 	}
 
